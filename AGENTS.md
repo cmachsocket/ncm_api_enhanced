@@ -1,3 +1,7 @@
+# Error Handling Guidelines
+
+Any branch of code that can potentially throw an error must be handled properly.
+
 # Code Style Guidelines
 
 No hardcoded size values. All sizes must come from default tokens or ratio-based sizing. Do not set size/height/width/margin literals, and do not instantiate SizedBox/EdgeInsets/Constraints with literal size values.
@@ -8,9 +12,9 @@ When using GetX, do not use `Get.find()` outside of the controller and bindings.
 
 No named routes. No `Get.toNamed()` or `Get.offNamed()`. Use `Get.to()` or `Get.off()` instead.
 
-Do not create any GetX service or controller with new keyword. Use `Get.put()` or `Get.lazyPut()` instead. 
+Do not create any GetX service or controller with new keyword. Use `Get.put()` or `Get.lazyPut()` instead.
 
-Prefer using Dart Native Assets Hooks , instead of using Platform Channels or configure FFI manually. 
+Prefer using Dart Native Assets Hooks, instead of using Platform Channels or configure FFI manually.
 
 # Documentation Guidelines
 
@@ -22,7 +26,7 @@ Documentation must be clear and concise, with no redundant or irrelevant content
 
 # Git Commit Guidelines
 
-Do not commit any code , add into the repository or commit any pull requests, except the maintainer requires it.
+Do not commit any code, add into the repository or commit any pull requests, except the maintainer requires it.
 
 # Annotations
 
@@ -35,12 +39,14 @@ Annotations must be concise and unambiguous, conveying only what is necessary. D
 
 # Testing and Quality Assurance
 
-No tests should be written or added to the production codebase. All tests should be written into the "test/" folder.
+No tests should be written or added to the production codebase. All tests should be written into the `test/` folder (Dart) or `tests/` folder (Rust).
 
-use `flutter analyze` to check for any errors or warnings in the code. If any errors or warnings are found, you must fix them before proceeding.
+Dart: use `flutter analyze` to check for any errors or warnings in the code. If any errors or warnings are found, you must fix them before proceeding.
+
+Rust: use `cargo clippy` to check for any errors or warnings in the code. If any errors or warnings are found, you must fix them before proceeding.
 
 If you add new features or make changes to existing code, you must ensure that the code is properly tested. This includes writing unit tests, integration tests, and any other relevant tests to cover the new functionality.
 
-When All changes complete, you must use `flutter test` to run all the tests to ensure that everything is working as expected. If any tests fail, you must fix the issues before proceeding.
+When all changes are complete, you must run all the tests to ensure that everything is working as expected. Dart: use `flutter test`. Rust: use `cargo nextest`. If any tests fail, you must fix the issues before proceeding.
 
-use `dart format` at last.
+Use `dart format` for Dart and `cargo fmt` for Rust at last.
