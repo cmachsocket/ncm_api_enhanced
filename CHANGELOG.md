@@ -1,3 +1,7 @@
+## 0.4.1
+
+- Resolve the macOS SDK, Xcode clang/clang++ and deployment target inside the build hook so native-asset builds work with Flutter's filtered hook environment.
+
 ## 0.4.0
 
 - Replaced the embedded Node.js bridge with a Rust FFI implementation backed by [`ncm-api-rs`](https://crates.io/crates/ncm-api-rs) 0.1.0.

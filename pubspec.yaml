@@ -3,7 +3,7 @@ description: >
   Unofficial Netease Cloud Music API for Flutter, backed by the Rust
   ncm-api-rs crate through Dart FFI. Exposes the upstream API functions
   as a Dart facade on desktop, Android and iOS.
-version: 0.4.0
+version: 0.4.1
 homepage: https://github.com/cmachsocket/ncm_api_enhanced
 repository: https://github.com/cmachsocket/ncm_api_enhanced
 
