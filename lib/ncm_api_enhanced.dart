@@ -1,19 +1,14 @@
-/// ncm_api_enhanced — Flutter bindings for @neteasecloudmusicapienhanced/api
-/// (an unofficial Netease Cloud Music API).
+/// ncm_api_enhanced — Flutter FFI bindings for the Rust `ncm-api-rs` crate
+/// (unofficial Netease Cloud Music API).
 ///
-/// Cross-platform:
-///   * Linux / macOS / Windows: spawns the system `node` binary
-///     (>=18 required) and talks NDJSON over stdin/stdout. The upstream
-///     module functions are required directly — no HTTP server is started.
-///   * Android / iOS: embeds libnode via nodejs-mobile v18.20.4 and runs
-///     the same bridge.js through a platform channel. (Native side
-///     not bundled with this package — see README.)
+/// The Rust cdylib is built by `hook/build.dart` and called through
+/// `dart:ffi`. Responses use the upstream shape:
+/// `{status, body, cookie}`.
 ///
 /// Concurrency:
-///   Every call returns a [Future]. Issuing N calls without awaiting runs
-///   them concurrently on the node side. Node's event loop dispatches them
-///   in parallel; no worker pool is needed because the upstream functions
-///   are async I/O (axios).
+///   Every call returns a [Future]. Multiple in-flight calls are dispatched
+///   on a shared Tokio runtime in Rust and callbacks are delivered
+///   asynchronously to Dart.
 ///
 /// Usage:
 /// ```dart
@@ -23,8 +18,8 @@
 ///   WidgetsFlutterBinding.ensureInitialized();
 ///   final api = NcmApi();
 ///   await api.start();
-///   final album = await api.album({'id': 12345});
-///   print(album['body']);  // upstream NCM response
+///   final album = await api.call('album', {'id': 12345});
+///   print(album['body']);
 ///   await api.shutdown();
 /// }
 /// ```
@@ -35,3 +30,4 @@ export 'src/bridge.dart' show NcmBridge, BridgeError, kDefaultCallTimeout;
 export 'src/desktop_bridge.dart' show DesktopNcmBridge;
 export 'src/mobile_bridge.dart' show MobileNcmBridge;
 export 'src/platform_bridge.dart' show NcmBridgeFactory;
+export 'src/rust_bridge.dart' show RustNcmBridge;

@@ -70,28 +70,10 @@ void main() {
       ]) {
         debugDefaultTargetPlatformOverride = platform;
 
-        // MobileNcmBridge opens `libncm_node_bridge.so` from its constructor,
-        // and that library only exists on a real device. The load failure is
-        // therefore proof that the factory picked the mobile implementation
-        // instead of falling back to the desktop one.
-        Object? thrown;
-        try {
-          NcmBridgeFactory.build();
-        } catch (error) {
-          thrown = error;
-        }
-
         expect(
-          thrown,
-          isNotNull,
-          reason:
-              '$platform must not build a '
-              'desktop bridge',
-        );
-        expect(
-          '$thrown',
-          contains('libncm_node_bridge.so'),
-          reason: '$platform must try to load the native bridge',
+          NcmBridgeFactory.build(),
+          isA<MobileNcmBridge>(),
+          reason: '$platform must use the mobile bridge',
         );
       }
     });

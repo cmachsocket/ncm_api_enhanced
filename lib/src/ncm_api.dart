@@ -1,14 +1,14 @@
-// NcmApi: typed-ish facade for @neteasecloudmusicapienhanced/api.
+// NcmApi: facade over the Rust ncm-api-rs backend.
 //
-// Every upstream module filename stem (e.g. "album", "login_qr_key",
+// Every supported backend method (e.g. "album", "login_qr_key",
 // "user_account") is callable as a method on [NcmApi]:
 //
 //     await api.album({'id': 12345});
 //     await api.userAccount();
 //     await api.loginQrKey({'type': 1});
 //
-// Calls are forwarded to the embedded node bridge as a single JSON-RPC
-// request and return the upstream Response body, unchanged in shape:
+// Calls are forwarded through the bridge as a JSON request and return the
+// response body in the upstream shape:
 //
 //     { "status": 200, "body": { "code": 200, ... }, "cookie": ["..."] }
 //
@@ -18,8 +18,7 @@
 // [BridgeError] / [TimeoutException].
 //
 // All calls go through the same [_bridge] Future pipeline, so issuing N
-// requests without awaiting them runs them concurrently on the node event
-// loop.
+// requests without awaiting them runs them concurrently in the Rust runtime.
 
 import 'dart:async';
 
@@ -37,11 +36,10 @@ class NcmApi {
   /// calling `shutdown()` cleanly on app teardown.
   NcmBridge get bridge => _bridge;
 
-  /// Start the embedded node runtime. Must be awaited before any API call.
+  /// Start the bridge runtime. Must be awaited before any API call.
   Future<void> start() => _bridge.start();
 
-  /// Graceful shutdown. Tears down the node child process (desktop) or
-  /// closes the platform channel (mobile).
+  /// Graceful shutdown. Closes the bridge and rejects pending calls.
   Future<void> shutdown() => _bridge.shutdown();
 
   /// Subscribe to bridge-side logs and fatal events.
@@ -61,14 +59,11 @@ class NcmApi {
   // Dynamic method dispatch
   // ---------------------------------------------------------------------------
 
-  /// Every supported upstream module function name. Used to validate that
-  /// a typo'd method name fails fast instead of silently hitting the
-  /// "unknown method" path on the node side.
+  /// Every supported Rust backend method name. Used to validate that a
+  /// typo'd method name fails fast instead of reaching an unknown-method
+  /// error in the bridge.
   static const Set<String> _methodNames = <String>{
     'activate_init_profile',
-    'ad_get',
-    'ad_listening_rights',
-    'ad_listening_rights_gain',
     'aidj_content_rcmd',
     'album',
     'album_detail',
@@ -92,8 +87,6 @@ class NcmApi {
     'artist_mv',
     'artist_new_mv',
     'artist_new_song',
-    'artist_new_song_mv_list_v2',
-    'artist_new_song_playall',
     'artist_songs',
     'artist_sub',
     'artist_sublist',
@@ -101,7 +94,6 @@ class NcmApi {
     'artist_video',
     'artists',
     'audio_match',
-    'avatar_upload',
     'banner',
     'batch',
     'broadcast_category_region_get',
@@ -110,23 +102,23 @@ class NcmApi {
     'broadcast_channel_list',
     'broadcast_sub',
     'calendar',
-    'captcha_safe_sent',
     'captcha_sent',
-    'captcha_sent_v1',
     'captcha_verify',
     'cellphone_existence_check',
-    'chart_detail',
-    'chart_song_detail',
     'check_music',
-    'cloud',
     'cloud_import',
+    'cloud_import_check',
     'cloud_lyric_get',
     'cloud_match',
-    'cloud_upload_complete',
-    'cloud_upload_token',
+    'cloud_publish',
+    'cloud_upload_check',
+    'cloud_upload_complete_info',
+    'cloud_upload_complete_pub',
+    'cloud_upload_info',
+    'cloud_upload_token_alloc',
+    'cloud_upload_token_check',
     'cloudsearch',
     'comment',
-    'comment_add',
     'comment_album',
     'comment_delete',
     'comment_dj',
@@ -141,19 +133,14 @@ class NcmApi {
     'comment_new',
     'comment_playlist',
     'comment_reply',
-    'comment_report',
     'comment_video',
     'countries_code_list',
     'creator_authinfo_get',
     'daily_signin',
-    'decrypt',
-    'device_kickoff',
-    'device_list',
-    'digitalAlbum_detail',
-    'digitalAlbum_ordering',
-    'digitalAlbum_purchased',
-    'digitalAlbum_sales',
-    'djRadio_top',
+    'digital_album_detail',
+    'digital_album_ordering',
+    'digital_album_purchased',
+    'digital_album_sales',
     'dj_banner',
     'dj_category_excludehot',
     'dj_category_recommend',
@@ -172,6 +159,7 @@ class NcmApi {
     'dj_program_toplist',
     'dj_program_toplist_hours',
     'dj_radio_hot',
+    'dj_radio_top',
     'dj_recommend',
     'dj_recommend_type',
     'dj_sub',
@@ -187,7 +175,6 @@ class NcmApi {
     'event',
     'event_del',
     'event_forward',
-    'event_privacy',
     'fanscenter_basicinfo_age_get',
     'fanscenter_basicinfo_gender_get',
     'fanscenter_basicinfo_province_get',
@@ -203,13 +190,10 @@ class NcmApi {
     'hot_topic',
     'hug_comment',
     'inner_version',
-    'lbs_city_code',
     'like',
-    'like_v1',
     'likelist',
     'listen_data_realtime_report',
     'listen_data_report',
-    'listen_data_song_play_rank',
     'listen_data_today_song',
     'listen_data_total',
     'listen_data_year_report',
@@ -232,8 +216,6 @@ class NcmApi {
     'logout',
     'lyric',
     'lyric_new',
-    'middle_play_do_lottery',
-    'middle_play_lottery_remain_chance',
     'mlog_music_rcmd',
     'mlog_to_video',
     'mlog_url',
@@ -300,7 +282,6 @@ class NcmApi {
     'playmode_intelligence_list',
     'playmode_song_vector',
     'program_recommend',
-    'radio_sport_get',
     'rebind',
     'recent_listen_list',
     'recommend_resource',
@@ -314,32 +295,10 @@ class NcmApi {
     'record_recent_voice',
     'register_anonimous',
     'register_cellphone',
-    'register_checktoken_v2',
-    'register_checktoken_v3',
-    'register_xeapikey',
     'related_allvideo',
     'related_playlist',
-    'relay_play_state_submit',
-    'rep_ugc_activity_collect',
-    'rep_ugc_activity_get',
-    'rep_ugc_exam_info_get',
-    'rep_ugc_exam_question_single_get',
-    'rep_ugc_exam_result_get',
-    'rep_ugc_exam_start',
-    'rep_ugc_exam_submit',
-    'rep_ugc_user_collect-vip',
-    'rep_ugc_user_get',
-    'rep_ugc_user_sign',
-    'rep_ugc_user_vip',
     'resource_like',
-    'sati_resource_list',
-    'sati_resource_list_more',
-    'sati_resource_sub',
-    'sati_resource_sub_list',
-    'sati_tag_list',
-    'sati_timescene_resources_get',
     'scrobble',
-    'scrobble_v1',
     'search',
     'search_default',
     'search_hot',
@@ -364,9 +323,6 @@ class NcmApi {
     'simi_song',
     'simi_user',
     'song_chorus',
-    'song_cloud_download',
-    'song_copyright_rcmd',
-    'song_creators',
     'song_detail',
     'song_downlist',
     'song_download_url',
@@ -383,14 +339,12 @@ class NcmApi {
     'song_order_update',
     'song_purchased',
     'song_red_count',
-    'song_simi_get',
     'song_singledownlist',
     'song_url',
     'song_url_match',
     'song_url_ncmget',
     'song_url_v1',
     'song_url_v1_302',
-    'song_wiki_info',
     'song_wiki_summary',
     'starpick_comments_summary',
     'style_album',
@@ -401,8 +355,6 @@ class NcmApi {
     'style_preference',
     'style_song',
     'summary_annual',
-    'thinktank_audit_resource_detail',
-    'thinktank_audit_resource_update',
     'threshold_detail_get',
     'top_album',
     'top_artists',
@@ -437,7 +389,6 @@ class NcmApi {
     'user_detail_new',
     'user_dj',
     'user_event',
-    'user_event_all',
     'user_follow_mixed',
     'user_followeds',
     'user_follows',
@@ -455,7 +406,7 @@ class NcmApi {
     'user_social_status_support',
     'user_subcount',
     'user_update',
-    'verify_getQr',
+    'verify_get_qr',
     'verify_qrcodestatus',
     'video_category_list',
     'video_detail',
@@ -469,20 +420,15 @@ class NcmApi {
     'vip_growthpoint',
     'vip_growthpoint_details',
     'vip_growthpoint_get',
-    'vip_growthpoint_getall',
     'vip_info',
     'vip_info_v2',
     'vip_sign',
-    'vip_sign_detail',
-    'vip_sign_history',
     'vip_sign_info',
     'vip_tasks',
-    'vip_tasks_v1',
     'vip_timemachine',
     'voice_delete',
     'voice_detail',
     'voice_lyric',
-    'voice_upload',
     'voicelist_detail',
     'voicelist_list',
     'voicelist_list_search',
@@ -498,9 +444,6 @@ class NcmApi {
     'yunbei_receipt',
     'yunbei_sign',
     'yunbei_task_finish',
-    'yunbei_task_finish_v1',
-    'yunbei_task_list_v1',
-    'yunbei_task_recommend_song',
     'yunbei_tasks',
     'yunbei_tasks_todo',
     'yunbei_today',
@@ -509,9 +452,8 @@ class NcmApi {
   static void _assertKnown(String method) {
     if (!_methodNames.contains(method)) {
       throw ArgumentError(
-        'NcmApi: "$method" is not a known upstream module. '
-        'Check the upstream @neteasecloudmusicapienhanced/api/module/ '
-        'directory for valid names, or use api.call("$method", params).',
+        'NcmApi: "$method" is not a known method. '
+        'Use a snake_case method name from ncm-api-rs, or api.call("$method", params).',
       );
     }
   }
@@ -538,9 +480,8 @@ class NcmApi {
         : raw;
   }
 
-  /// Dynamic dispatch. Lets callers write `api.album(...)` for any of the
-  /// 439 upstream modules without us having to hand-write a wrapper for
-  /// each one.
+  /// Dynamic dispatch. Lets callers write `api.album(...)` for any supported
+  /// method without hand-writing a wrapper for each one.
   ///
   /// Supported invocations:
   ///   api.album()                       // no-arg

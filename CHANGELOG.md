@@ -1,3 +1,12 @@
+## 0.4.0
+
+- Replaced the embedded Node.js bridge with a Rust FFI implementation backed by [`ncm-api-rs`](https://crates.io/crates/ncm-api-rs) 0.1.0.
+- Added `RustNcmBridge` and a native-assets build hook that compiles the `rust/` cdylib with Cargo and registers it for Linux, macOS, Windows, Android and iOS.
+- Added a C ABI wrapper exposing asynchronous JSON request/callback calls for 384 `ncm-api-rs` methods (binary upload methods excluded).
+- Added a Weapi override for `song_url_v1` to avoid server-side Eapi risk-control rejections.
+- Removed the Node.js runtime downloads, Node bridge, plugin scaffolding and related assets. `DesktopNcmBridge` and `MobileNcmBridge` remain as thin compatibility aliases of `RustNcmBridge`.
+- Updated tests for the Rust bridge, hook and live smoke checks (`NCM_LIVE_TEST`).
+
 ## 0.3.0
 
 - Windows: the `node.exe` runtime is no longer shipped inside the package.

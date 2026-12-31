@@ -1,19 +1,13 @@
-// Bridge contract between Dart and the embedded node process.
+// Bridge contract between Dart and the Rust ncm-api-rs backend.
 //
-// The wire format mirrors bridge/bridge.js:
-//   Dart -> Node: {"id": <int>, "method": "<moduleFn>", "params": {...}}
-//   Node -> Dart: {"id": <int>, "ok": true,  "result": ...}
-//                 {"id": <int>, "ok": false, "error":  {"message": ..., "stack": ...}}
-//                 {"event": "ready"|"log"|"fatal", "data": ...}
-//
-// Implementations: [DesktopNcmBridge] (spawn system node on Linux/macOS/Windows)
-// and [MobileNcmBridge] (nodejs-mobile channel on Android/iOS).
+// Implementations: [RustNcmBridge] (dart:ffi) and the compatibility aliases
+// [DesktopNcmBridge] / [MobileNcmBridge].
 
 import 'dart:async';
 
 import 'ndjson.dart';
 
-/// Errors surfaced from the bridge layer itself (IPC, spawn, parse failures).
+/// Errors surfaced from the bridge layer itself (FFI, network or parse failures).
 /// Upstream NCM API errors come through as resolved values whose `body.code`
 /// is non-200; that's expected business behavior, not a bridge error.
 class BridgeError implements Exception {
@@ -28,26 +22,25 @@ class BridgeError implements Exception {
       '${cause == null ? '' : ' ($cause)'}';
 }
 
-/// Asynchronous IPC bridge to the embedded node-side NCM module.
+/// Asynchronous bridge to the Rust NCM API backend.
 ///
 /// Lifecycle:
-///   final bridge = DesktopNcmBridge(...);
-///   await bridge.start();          // spawns node, waits for "ready"
+///   final bridge = RustNcmBridge();
+///   await bridge.start();
 ///   final r = await bridge.call('album', {'id': 12345});  // Future
 ///   ...
 ///   await bridge.shutdown();       // graceful close (or .dispose())
 ///
 /// Concurrency: any number of [call]s may be in-flight at once. Each gets a
-/// monotonically-increasing id; responses are matched by id. Node's event
-/// loop dispatches upstream module functions (all return `Promise<Response>`),
-/// so multiple concurrent calls from Dart run truly in parallel server-side.
+/// monotonically-increasing id; responses are matched by id. Rust runs the
+/// calls on a Tokio runtime, so multiple concurrent calls do not block
+/// each other.
 abstract class NcmBridge {
   Future<void> start();
   Future<void> shutdown();
 
-  /// Call an upstream NCM module function by its module-filename stem
-  /// (e.g. `album`, `login_qr_key`, `user_account`). `params` is the same
-  /// object you would pass over HTTP to the equivalent endpoint.
+  /// Call a backend method by name (e.g. `album`, `login_qr_key`,
+  /// `user_account`). `params` uses the corresponding NCM query fields.
   Future<Map<String, dynamic>> call(
     String method, [
     Map<String, dynamic>? params,

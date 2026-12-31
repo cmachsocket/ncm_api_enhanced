@@ -3,7 +3,7 @@
 // End-to-end bridge protocol smoke test.
 //
 // Run from the package root:
-//   NCM_BRIDGE_ROOT=$PWD/bridge flutter test test/bridge_smoke_test.dart
+//   NCM_LIVE_TEST=1 flutter test test/bridge_smoke_test.dart
 
 import 'dart:io';
 
@@ -11,24 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ncm_api_enhanced/ncm_api_enhanced.dart';
 
 void main() {
-  final root = Platform.environment['NCM_BRIDGE_ROOT'];
-  if (root == null || root.isEmpty) {
+  final live = Platform.environment['NCM_LIVE_TEST'];
+  if (live == null || live.isEmpty) {
     test('bridge smoke', () {
-      markTestSkipped(
-        'NCM_BRIDGE_ROOT not set. Run '
-        '`tool/refresh_bridge.sh` first.',
-      );
+      markTestSkipped('NCM_LIVE_TEST not set');
     });
     return;
   }
 
-  // Note: we don't call TestWidgetsFlutterBinding.ensureInitialized()
-  // here because this test does not exercise any Flutter widgets, and
-  // initializing the binding seems to block Process.start in the
-  // flutter_test harness.
   late NcmApi api;
   setUp(() async {
-    api = NcmApi(bridge: DesktopNcmBridge(bridgeRoot: root));
+    api = NcmApi(bridge: RustNcmBridge());
     await api.start();
   });
 

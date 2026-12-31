@@ -41,7 +41,7 @@ class NcmBridgeFactory {
         return DesktopNcmBridge();
       case TargetPlatform.fuchsia:
         throw UnsupportedError(
-          'ncm_api_enhanced: Fuchsia is not supported (no libnode build).',
+          'ncm_api_enhanced: Fuchsia is not supported (native assets unavailable).',
         );
     }
   }

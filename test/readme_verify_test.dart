@@ -1,24 +1,24 @@
 // Verify README examples actually work.
 //
 // Run:
-//   NCM_BRIDGE_ROOT=$PWD/assets/bridge/dist flutter test test/readme_verify_test.dart
+//   NCM_LIVE_TEST=1 flutter test test/readme_verify_test.dart
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ncm_api_enhanced/ncm_api_enhanced.dart';
 
 void main() {
-  final root = Platform.environment['NCM_BRIDGE_ROOT'];
-  if (root == null || root.isEmpty) {
+  final live = Platform.environment['NCM_LIVE_TEST'];
+  if (live == null || live.isEmpty) {
     test('README verify', () {
-      markTestSkipped('NCM_BRIDGE_ROOT not set');
+      markTestSkipped('NCM_LIVE_TEST not set');
     });
     return;
   }
 
   late NcmApi api;
   setUp(() async {
-    api = NcmApi(bridge: DesktopNcmBridge(bridgeRoot: root));
+    api = NcmApi(bridge: RustNcmBridge());
     await api.start();
   });
   tearDown(() async => api.shutdown());

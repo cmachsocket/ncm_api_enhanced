@@ -83,12 +83,11 @@ void main() {
         'activate_init_profile',
         'album',
         'banner',
-        'digitalAlbum_detail',
         'login_qr_create',
         'lyric',
-        'rep_ugc_user_collect-vip',
         'search',
         'song_url',
+        'song_url_v1',
         'user_account',
         'yunbei_today',
       ];
