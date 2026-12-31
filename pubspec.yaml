@@ -1,95 +1,27 @@
 name: ncm_api_enhanced
-description: >-
-  Unofficial Netease Cloud Music API as a Flutter package. Embeds a
-  Bare runtime on Android and iOS via bare_flutter
-  (https://pub.dev/packages/bare_flutter) and exposes the upstream
-  `@neteasecloudmusicapienhanced/api` package's 439 module functions
-  as a Dart facade.
-version: 0.1.0
-publish_to: none
-homepage: https://github.com/your-org/ncm_api_enhanced
-repository: https://github.com/your-org/ncm_api_enhanced
+description: >
+  Unofficial Netease Cloud Music API for Flutter, backed by the Rust
+  ncm-api-rs crate through Dart FFI. Exposes the upstream API functions
+  as a Dart facade on desktop, Android and iOS.
+version: 0.4.0
+homepage: https://github.com/cmachsocket/ncm_api_enhanced
+repository: https://github.com/cmachsocket/ncm_api_enhanced
 
 environment:
-  sdk: ^3.12.2
-  # Platform-specific assets (the `platforms:` filter under each
-  # flutter.assets entry) require Flutter 3.41+. We use it to keep
-  # the ~200 MB of Windows node.exe binaries out of the
-  # Android / iOS / Linux / macOS release bundles.
-  flutter: 
+  sdk: ^3.10.0
+  flutter: ">=3.27.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  bare_flutter:
-    git: https://github.com/cmachsocket/bare_flutter
-  # Hook dependencies. The Dart SDK treats anything imported from
-  # hook/ as a runtime dependency, even though the hook only runs
-  # at build time. None of these end up in the consumer's app binary.
-  code_assets:
-  hooks:
+  # Used by hook/build.dart to register the Rust cdylib as a CodeAsset.
+  # The Dart SDK treats hook/ imports as runtime dependencies even though
+  # the hook only runs at build time.
+  code_assets: ^2.0.0
+  hooks: ^2.2.0
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: 
-
-flutter:
-  assets:
-    - assets/bridge/bridge.js
-    - path: assets/bridge/dist/bundle.js
-      platforms:
-        - linux
-        - macos
-        - windows
-    - path: assets/bridge/dist/xhr-sync-worker.js
-      platforms:
-        - linux
-        - macos
-        - windows
-    - path: assets/bridge/dist/ncm.bundle
-      platforms:
-        - android
-        - ios
-    - assets/bridge/dist/data/
-    # Windows desktop node runtime.
-    #
-    # We ship a standalone node.exe alongside the bundle so end
-    # users don't need to install Node themselves. x64 + arm64 — the
-    # bridge picks at runtime based on PROCESSOR_ARCHITECTURE.
-    # Cost: ~99 MB (x64) + ~87 MB (arm64) = ~186 MB extra in the
-    # Windows release. Acceptable because the alternative is requiring
-    # Windows users to install Node 22+ manually.
-    #
-    # The `platforms: [windows]` filter keeps these binaries out of
-    # every non-Windows consumer release. Without it the Android APK /
-    # iOS IPA / Linux snap / macOS .app all carry the Windows runtime
-    # they will never need. The filter requires Flutter 3.41+ (see
-    # environment.flutter constraint above); older SDKs silently
-    # ignore the filter and bundle everywhere.
-    #
-    # Note: pub publish still ships the binaries in the plugin
-    # tarball regardless of `platforms:` — Flutter only consults this
-    # filter at consumer build time, not at package publish. That is
-    # intentional here: the file *must* be present on disk so Flutter
-    # can locate it at Windows build time.
-    - path: assets/runtime/win-x64/node.exe
-      platforms:
-        - windows
-    - path: assets/runtime/win-arm64/node.exe
-      platforms:
-        - windows
-  # bare_flutter provides the Worklet hosting for Android / iOS.
-  # We add a parallel native plugin module under android/ whose only
-  # job is to register a Gradle task that downloads the 100+ bare-*
-  # addon .so files via pack.mjs (running bare-link) and packages
-  # them into jars AGP auto-extracts into the APK's jniLibs. The
-  # two plugins complement each other: bare_flutter provides the
-  # Bare runtime (libbare-kit.so) and the IPC channel; our module
-  # provides the transitive native addons the bridge bundle needs
-  # (libbare-type, libbare-fs, libbare-crypto, …).
-  plugin:
-    platforms:
-      android:
-        package: to.holepunch.ncm_enhanced
-        pluginClass: AddonLinker
+  flutter_lints: ^6.0.0

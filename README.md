@@ -1,97 +1,120 @@
 # ncm_api_enhanced
 
-Unofficial Netease Cloud Music API as a Flutter package. Embeds a
-[Bare](https://github.com/holepunchto/bare) runtime on Android and iOS via
-[`bare_flutter`](https://pub.dev/packages/bare_flutter), and exposes the
-upstream `@neteasecloudmusicapienhanced/api` package's 439 module
-functions as a Dart facade.
+Flutter FFI wrapper around [`ncm-api-rs`](https://crates.io/crates/ncm-api-rs), a Rust NetEase Cloud Music API SDK.
 
-| Platform | Mechanism |
+The package exposes the usable methods of `ncm-api-rs` (384 of 386; binary upload methods are excluded) through `NcmApi.call` and runtime `noSuchMethod` dispatch. No Node.js runtime is required.
+
+```dart
+final api = NcmApi();
+await api.start();
+
+final album = await api.call('album', {'id': 12345});
+print(album['body']);
+
+await api.shutdown();
+```
+
+## Platforms
+
+| Platform | Native asset |
 | --- | --- |
-| Linux / macOS / Windows | Spawns the system `node` binary via `dart:io` `Process.start`. The upstream module is loaded directly via `require()`. |
-| Android | `bare_flutter` plugin hosts a Bare Worklet; the bundle ships as a Flutter asset (`assets/bridge/dist/ncm.bundle`) and the Dart side talks to it over `BasicMessageChannel`. `libbare-kit.so` is downloaded by `bare_flutter`'s Gradle integration; the 100+ `bare-*` addon .so files come from `assets/bridge/pack.mjs` running `bare-link` against the bridge module graph. |
-| iOS | Same as Android via `bare_flutter`. |
+| Linux | `libncm_api_enhanced_ffi.so` |
+| macOS | `libncm_api_enhanced_ffi.dylib` |
+| Windows | `ncm_api_enhanced_ffi.dll` |
+| Android | `libncm_api_enhanced_ffi.so` |
+| iOS | `libncm_api_enhanced_ffi.dylib` |
+
+`hook/build.dart` compiles the Rust crate under `rust/` with Cargo in release mode and registers the resulting cdylib as the `native/ncm_api_enhanced.dart` code asset. `RustNcmBridge` calls it through `dart:ffi`; responses arrive asynchronously through a `NativeCallable.listener`.
+
+## Requirements
+
+- Flutter with Dart native assets enabled.
+- A Rust toolchain with the target for the platform being built.
+- Android additionally needs the NDK and the Rust target, for example:
+  `rustup target add aarch64-linux-android`.
+- iOS additionally needs the Rust target and Xcode, for example:
+  `rustup target add aarch64-apple-ios`.
+
+Set `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` (or install an NDK under `ANDROID_HOME/ndk`) for Android builds. Set `CARGO` to use a Cargo binary other than the one on `PATH`.
 
 ## Install
 
 ```yaml
 dependencies:
-  ncm_api_enhanced: ^0.1.0
+  ncm_api_enhanced:
+    path: ../ncm_api_enhanced
 ```
 
-Then:
+For the local sibling checkout used by Oceanus, or use the published package version once released.
+
+## Usage
+
+```dart
+final banner = await api.call('banner');
+final me = await api.call('user_account');
+final qr = await api.call('login_qr_create', {'type': 1});
+final key = qr['body']['data']['qrcode'] as String;
+final check = await api.call('login_qr_check', {'key': key, 'qrimg': true});
+```
+
+Method names are snake_case (`album`, `search`, `song_url_v1`, `login_cellphone`). `api.call` validates the name against the supported method set and throws `ArgumentError` synchronously for unsupported names.
+
+Parameters are the same query fields accepted by the NetEase HTTP API. Values are converted to strings before being passed to Rust; `null` parameters are omitted. A `cookie` value may be a `String` (`'MUSIC_U=...; __csrf=...'`) or a `Map<String, String>`.
+
+### Concurrency
+
+Calls run concurrently on a shared Tokio runtime. Each request has its own callback and reply id, so multiple pending calls do not block each other.
+
+### Error semantics
+
+| What | What you get |
+| --- | --- |
+| Unknown method | `ArgumentError` from `NcmApi.call` |
+| Upstream business error (`body.code != 200`) | Resolved map `{status: 200, body: ..., cookie: [...]}` so callers inspect `body.code` |
+| Timeout (`kDefaultCallTimeout = 30s`) | `TimeoutException` |
+| Bridge/FFI/network failure | `BridgeError` |
+
+## Architecture
+
+```text
+Flutter app
+  └─ NcmApi.call(method, params)
+      └─ RustNcmBridge                dart:ffi / NativeCallable.listener
+          └─ libncm_api_enhanced_ffi   ncm_api_enhanced_ffi crate (rust/)
+              └─ ncm-api-rs           reqwest + Tokio → music.163.com
+```
+
+`rust/src/dispatch.rs` maps method names to `ncm-api-rs` client methods. The FFI boundary passes JSON `{method, params}` and receives JSON `{ok, result}` or `{ok, error}`.
+
+`NcmApi` also supports dynamic dispatch such as `api.album({'id': 12345})` through `noSuchMethod`, but the Dart analyzer cannot see those methods. Prefer `api.call`.
+
+## Tests
 
 ```sh
 flutter pub get
+flutter test --exclude-tags=hook
+flutter test --tags=hook
 ```
 
-## Building the bridge bundle
-
-Before the host app can build the Android / iOS targets, run the
-following from the package root to refresh the bundled JS:
+Live smoke tests require network access:
 
 ```sh
-cd assets/bridge
-HOST=android-arm64 node pack.mjs    # produces dist/ncm.bundle + android/addons/
-node build.mjs                       # produces dist/bundle.js for desktop
+NCM_LIVE_TEST=1 flutter test test/bridge_smoke_test.dart test/readme_verify_test.dart
 ```
 
-`pack.mjs` is the step that writes every `bare-*` addon's prebuilt
-`.so` into `android/addons/<abi>/`. The host app's `android/app/build.gradle`
-must then declare that directory as a jniLibs source (see "Host app
-Gradle wiring" below).
+Rust wrapper checks:
 
-`build.mjs` runs esbuild over the bridge and produces a 12 MB self-
-contained `dist/bundle.js` that the desktop bridge spawns with the
-system `node` binary.
-
-## Host app Gradle wiring
-
-Edit `android/app/build.gradle` in the host Flutter app:
-
-```groovy
-android {
-    sourceSets.main.jniLibs.srcDirs += '<path>/ncm_api_enhanced/android/addons'
-}
+```sh
+cd rust
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-`<path>` is the resolved filesystem location of the
-`ncm_api_enhanced` package (e.g. `~/.pub-cache/hosted/pub.dev/ncm_api_enhanced-x.y.z`
-or `path/to/myapp/.dart_tool/package_config.json`-derived). The host
-app's Gradle build bundles every `lib<name>.<version>.so` from that
-directory into the APK at `lib/<abi>/`.
+## Updating `ncm-api-rs`
 
-`bare_flutter` separately downloads `libbare-kit.so` itself; the
-`addons/` directory does **not** contain that file (and must not —
-it would collide with `bare_flutter`'s own wiring).
-
-## Wire protocol
-
-NDJSON over the IPC byte stream. On every platform the bridge emits
-one JSON object per line:
-
-```
-{"id": <int>, "method": "<moduleFn>", "params": {...}}   # request
-{"id": <int>, "ok": true,  "result": {...}}               # success
-{"id": <int>, "ok": false, "error": {"message": ...}}     # failure
-{"event": "ready" | "log" | "fatal", "data": ...}        # event
-```
-
-`bridge.js` is the same source for every platform; the I/O source
-switches at runtime:
-
-- desktop / esbuild: `process.stdin` / `process.stdout` / `process.stderr`
-- bare Worklet: `Bare.IPC` (the global duplex injected by `bare-kit`)
-
-## Verifying all 439 fns are reachable
-
-```dart
-final bridge = NcmBridgeFactory.create();
-await bridge.start();
-final fns = await bridge.call('api', {});
-print(fns['result']['total']);   // → 439
-```
+Update the version in `rust/Cargo.toml`, refresh `rust/Cargo.lock` with `cargo update -p ncm-api-rs`, and regenerate `rust/src/dispatch.rs` if the crate adds or removes API methods. Keep the Weapi override for `song_url_v1` in `rust/src/lib.rs` unless the upstream crate supports selecting the crypto mode per request.
 
 ## License
 
-MIT. Upstream `@neteasecloudmusicapienhanced/api` is also MIT.
+MIT.

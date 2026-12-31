@@ -5,7 +5,8 @@
 //   NcmBridgeFactory.use(DesktopNcmBridge(...));
 // before constructing the [NcmApi].
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 
 import 'bridge.dart';
 import 'desktop_bridge.dart';
@@ -40,7 +41,7 @@ class NcmBridgeFactory {
         return DesktopNcmBridge();
       case TargetPlatform.fuchsia:
         throw UnsupportedError(
-          'ncm_api_enhanced: Fuchsia is not supported (no libnode build).',
+          'ncm_api_enhanced: Fuchsia is not supported (native assets unavailable).',
         );
     }
   }

@@ -1,23 +1,19 @@
-# Hook build artifacts
+# Flutter / Dart
 .dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-
-# libnode.so — downloaded by hook/build.dart from nodejs-mobile releases.
-# ~62 MB per ABI; should NOT be committed.
-packages/ncm_api_enhanced/android/src/main/jniLibs/*/libnode.so
-
-# Bridge runtime generated for desktop dev runs.
-/build/
-# Flutter generated files (root app)
 .packages
 .pub-cache/
 .pub/
-/.idea/
-*.iml
-node_modules/
-test*.cjs
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
 
-# OS junk
+# Rust
+rust/target/
+
+# IDE / OS
+.idea/
+*.iml
 .DS_Store
-Thumbs.db
+
+# Local test artifacts
+node_modules/

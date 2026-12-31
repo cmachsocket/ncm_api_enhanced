@@ -1,20 +1,13 @@
-// Bridge contract between Dart and the embedded node process.
+// Bridge contract between Dart and the Rust ncm-api-rs backend.
 //
-// The wire format mirrors bridge/bridge.js:
-//   Dart -> Node: {"id": <int>, "method": "<moduleFn>", "params": {...}}
-//   Node -> Dart: {"id": <int>, "ok": true,  "result": ...}
-//                 {"id": <int>, "ok": false, "error":  {"message": ..., "stack": ...}}
-//                 {"event": "ready"|"log"|"fatal", "data": ...}
-//
-// Implementations: [DesktopNcmBridge] (spawn system node on Linux/macOS/Windows)
-// and [MobileNcmBridge] (Bare runtime + MethodChannel/EventChannel on
-// Android; NodeMobile.xcframework on iOS).
+// Implementations: [RustNcmBridge] (dart:ffi) and the compatibility aliases
+// [DesktopNcmBridge] / [MobileNcmBridge].
 
 import 'dart:async';
 
 import 'ndjson.dart';
 
-/// Errors surfaced from the bridge layer itself (IPC, spawn, parse failures).
+/// Errors surfaced from the bridge layer itself (FFI, network or parse failures).
 /// Upstream NCM API errors come through as resolved values whose `body.code`
 /// is non-200; that's expected business behavior, not a bridge error.
 class BridgeError implements Exception {
@@ -24,31 +17,34 @@ class BridgeError implements Exception {
   final StackTrace? stackTrace;
 
   @override
-  String toString() => 'BridgeError: $message'
+  String toString() =>
+      'BridgeError: $message'
       '${cause == null ? '' : ' ($cause)'}';
 }
 
-/// Asynchronous IPC bridge to the embedded node-side NCM module.
+/// Asynchronous bridge to the Rust NCM API backend.
 ///
 /// Lifecycle:
-///   final bridge = DesktopNcmBridge(...);
-///   await bridge.start();          // spawns node, waits for "ready"
+///   final bridge = RustNcmBridge();
+///   await bridge.start();
 ///   final r = await bridge.call('album', {'id': 12345});  // Future
 ///   ...
 ///   await bridge.shutdown();       // graceful close (or .dispose())
 ///
 /// Concurrency: any number of [call]s may be in-flight at once. Each gets a
-/// monotonically-increasing id; responses are matched by id. Node's event
-/// loop dispatches upstream module functions (all return `Promise<Response>`),
-/// so multiple concurrent calls from Dart run truly in parallel server-side.
+/// monotonically-increasing id; responses are matched by id. Rust runs the
+/// calls on a Tokio runtime, so multiple concurrent calls do not block
+/// each other.
 abstract class NcmBridge {
   Future<void> start();
   Future<void> shutdown();
 
-  /// Call an upstream NCM module function by its module-filename stem
-  /// (e.g. `album`, `login_qr_key`, `user_account`). `params` is the same
-  /// object you would pass over HTTP to the equivalent endpoint.
-  Future<Map<String, dynamic>> call(String method, [Map<String, dynamic>? params]);
+  /// Call a backend method by name (e.g. `album`, `login_qr_key`,
+  /// `user_account`). `params` uses the corresponding NCM query fields.
+  Future<Map<String, dynamic>> call(
+    String method, [
+    Map<String, dynamic>? params,
+  ]);
 
   /// Stream of non-request events: "ready", "log", "fatal". Useful for
   /// surfacing stderr and crash diagnostics to the UI.
@@ -141,11 +137,7 @@ void dispatchNdjson({
         // timeout — log and continue.
         eventsCtl.add({
           'event': 'log',
-          'data': {
-            'level': 'orphan_response',
-            'id': id,
-            'payload': m,
-          },
+          'data': {'level': 'orphan_response', 'id': id, 'payload': m},
         });
         continue;
       }
@@ -153,9 +145,15 @@ void dispatchNdjson({
         completer.complete(m['result'] as Map<String, dynamic>);
       } else {
         final err = m['error'];
-        final msg = err is Map ? (err['message']?.toString() ?? 'unknown') : 'unknown';
+        final msg = err is Map
+            ? (err['message']?.toString() ?? 'unknown')
+            : 'unknown';
         final stack = err is Map ? err['stack']?.toString() : null;
-        final e = BridgeError(msg, null, stack == null ? null : StackTrace.fromString(stack));
+        final e = BridgeError(
+          msg,
+          null,
+          stack == null ? null : StackTrace.fromString(stack),
+        );
         completer.completeError(e);
       }
       continue;
