@@ -33,6 +33,12 @@ Future<void> main(List<String> args) async {
         triple: target.triple,
         apiLevel: config.android.targetNdkApi,
       );
+    } else if (config.targetOS == OS.macOS) {
+      await _configureMacOs(
+        environment,
+        triple: target.triple,
+        targetVersion: config.macOS.targetVersion,
+      );
     }
 
     final args = <String>[
@@ -184,6 +190,55 @@ String _androidClangPrefix(String triple) {
 
 String _upperUnderscore(String value) =>
     value.toUpperCase().replaceAll('-', '_');
+
+Future<void> _configureMacOs(
+  Map<String, String> environment, {
+  required String triple,
+  required int targetVersion,
+}) async {
+  Future<String> runXcrun(List<String> arguments) async {
+    final ProcessResult result;
+    try {
+      result = await Process.run('xcrun', arguments);
+    } on ProcessException catch (error) {
+      throw StateError(
+        'ncm_api_enhanced: failed to run xcrun (${error.message}).',
+      );
+    }
+    if (result.exitCode != 0) {
+      throw StateError(
+        'ncm_api_enhanced: xcrun ${arguments.join(' ')} failed '
+        '(${result.exitCode}): ${result.stderr}',
+      );
+    }
+    final value = (result.stdout as String).trim();
+    if (value.isEmpty) {
+      throw StateError(
+        'ncm_api_enhanced: xcrun ${arguments.join(' ')} returned empty output.',
+      );
+    }
+    return value;
+  }
+
+  final sdkRoot = await runXcrun(<String>[
+    '--sdk',
+    'macosx',
+    '--show-sdk-path',
+  ]);
+  final clang = await runXcrun(<String>['--sdk', 'macosx', '--find', 'clang']);
+  final clangxx = await runXcrun(<String>[
+    '--sdk',
+    'macosx',
+    '--find',
+    'clang++',
+  ]);
+
+  final key = triple.replaceAll('-', '_');
+  environment['SDKROOT'] = sdkRoot;
+  environment['MACOSX_DEPLOYMENT_TARGET'] = '$targetVersion.0';
+  environment['CC_$key'] = clang;
+  environment['CXX_$key'] = clangxx;
+}
 
 void _configureAndroid(
   Map<String, String> environment, {
